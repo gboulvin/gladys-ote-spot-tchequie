@@ -1,8 +1,6 @@
 # OTE spot (Tchéquie)
 
-Prix spot tchèques pour les offres indexées
-
-_Intégration OTE spot (Tchéquie) pour Gladys Assistant._
+Czech day-ahead spot electricity prices (OTE) for Gladys Assistant: current price, day statistics, cheapest hours, scene triggers/actions and a dashboard widget. Czechia only, no account or API key.
 
 An external integration for [Gladys Assistant](https://gladysassistant.com), built with the official SDK [`@gladysassistant/integration-sdk`](https://github.com/GladysAssistant/integration-sdk-js) (`^0.16.1`), from the [official JavaScript template](https://github.com/GladysAssistant/integration-template-js).
 

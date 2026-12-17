@@ -2,7 +2,7 @@
   "name": "gladys-ote-spot-tchequie",
   "version": "1.0.0",
   "private": true,
-  "description": "Official starter template to build an external integration for Gladys Assistant with the JavaScript SDK.",
+  "description": "Gladys Assistant external integration: Czech day-ahead spot electricity prices from OTE.",
   "type": "module",
   "main": "index.js",
   "scripts": {

@@ -2,92 +2,90 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
-import { DEVICE_BLUEPRINTS } from '../src/devices/index.js';
-import { MOTION_DETECTED_TRIGGER, motionSensor } from '../src/devices/motionSensor.js';
 import { SCENE_ACTIONS } from '../src/scenes.js';
 import { normalizeConfig } from '../src/config.js';
+import { seedCache } from '../src/prices.js';
+import { daySlots } from './helpers/fixtures.js';
 
 const manifest = JSON.parse(
   await readFile(new URL('../gladys-assistant-integration.json', import.meta.url), 'utf8'),
 );
+const gladys = createFakeGladys();
 const config = normalizeConfig();
+const at = (hour, minute = 0) => Date.UTC(2026, 11, 16, hour - 1, minute);
 
-const declarationOf = (list, key) => manifest[list].find((entry) => entry.key === key);
-const keysOf = (list) => (list ?? []).map((entry) => entry.key);
-const deviceIdOf = (gladys, key) =>
-  DEVICE_BLUEPRINTS.find((bp) => bp.key === key).deviceExternalId(gladys);
+const declaration = (key) => manifest.scene_actions.find((a) => a.key === key);
 
-// Let the async interval callback run to completion.
-const flush = () => new Promise((resolve) => setImmediate(resolve));
+function seed() {
+  seedCache({
+    days: { '2026-12-16': daySlots('2026-12-16'), '2026-12-17': daySlots('2026-12-17') },
+    rate: 25,
+    rateDate: '2026-12-16',
+  });
+}
 
-test('the motion sensor fires one motion_detected event per detection, none on the clear', async (t) => {
-  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
-  const gladys = createFakeGladys();
-  const stopPush = motionSensor.startPush(gladys, config);
-  try {
-    t.mock.timers.tick(60_000);
-    await flush();
-    assert.equal(gladys.fake.sceneEvents.length, 1, 'one detection, one event');
-    assert.equal(gladys.fake.sceneEvents[0].key, MOTION_DETECTED_TRIGGER);
-    assert.equal(gladys.fake.states.at(-1).state, 1, 'the state is still published');
-
-    t.mock.timers.tick(10_000);
-    await flush();
-    assert.equal(gladys.fake.states.at(-1).state, 0, 'the detection is cleared');
-    assert.equal(gladys.fake.sceneEvents.length, 1, 'the clear fires no event');
-  } finally {
-    stopPush();
-  }
-});
-
-test('motion_detected data only carries keys the trigger declares', async (t) => {
-  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
-  const gladys = createFakeGladys();
-  const stopPush = motionSensor.startPush(gladys, config);
-  try {
-    t.mock.timers.tick(60_000);
-    await flush();
-  } finally {
-    stopPush();
-  }
-  const [{ data }] = gladys.fake.sceneEvents;
-  const trigger = declarationOf('scene_triggers', MOTION_DETECTED_TRIGGER);
-  // The core keeps the `fields` keys (filters) and the `variables` keys
-  // (exposed to the scene): any other key would be silently dropped.
-  const declared = [...keysOf(trigger.fields), ...keysOf(trigger.variables)];
-  for (const [key, value] of Object.entries(data)) {
-    assert.ok(declared.includes(key), `data.${key} is not declared, the core would drop it`);
-    assert.ok(value === null || typeof value !== 'object', `data.${key} must be a primitive`);
-  }
-  // A `"source": "devices"` filter stores a device external_id.
-  assert.equal(data.device, deviceIdOf(gladys, 'motion-sensor'));
-  const targets = trigger.fields.find((field) => field.key === 'target').options;
-  assert.ok(
-    targets.some((option) => option.value === data.target),
-    `data.target "${data.target}" must be one of the filter options`,
+test('find_cheapest_window returns the cheapest run ahead, with every declared output', async () => {
+  seed();
+  const out = await SCENE_ACTIONS.find_cheapest_window(gladys, {
+    fields: { duration_hours: 2, within_hours: 24 },
+    config,
+    now: at(0, 10),
+  });
+  assert.deepEqual(out, {
+    found: true,
+    date: '2026-12-16',
+    start: '02:00',
+    end: '04:00',
+    average_price: 0.5,
+    currency: 'CZK',
+  });
+  assert.deepEqual(
+    Object.keys(out).sort(),
+    declaration('find_cheapest_window')
+      .outputs.map((o) => o.key)
+      .sort(),
   );
 });
 
-test('identify_device signals the chosen device and returns the declared outputs', async () => {
-  const gladys = createFakeGladys();
-  const outputs = await SCENE_ACTIONS.identify_device(gladys, {
-    fields: { device: deviceIdOf(gladys, 'light') },
+test('find_cheapest_window looks into tomorrow, and reports nothing found otherwise', async () => {
+  seed();
+  const tomorrow = await SCENE_ACTIONS.find_cheapest_window(gladys, {
+    fields: { duration_hours: 2 },
     config,
+    now: at(10, 0),
   });
-  assert.deepEqual(outputs, { signalled: true });
-  const declared = keysOf(declarationOf('scene_actions', 'identify_device').outputs);
-  for (const key of Object.keys(outputs)) {
-    assert.ok(declared.includes(key), `output "${key}" is not declared, the core would drop it`);
-  }
+  assert.equal(tomorrow.date, '2026-12-17');
+  assert.equal(tomorrow.start, '02:00');
+
+  const none = await SCENE_ACTIONS.find_cheapest_window(gladys, {
+    fields: { duration_hours: 2, within_hours: 1 },
+    config,
+    now: at(10, 0),
+  });
+  assert.equal(none.found, false);
 });
 
-test('identify_device reports a device that cannot signal itself through its output', async () => {
-  // Not a failure: a scene action is never a condition, the scene author
-  // gates the following actions on the output instead.
-  const gladys = createFakeGladys();
-  const outputs = await SCENE_ACTIONS.identify_device(gladys, {
-    fields: { device: deviceIdOf(gladys, 'weather-station') },
-    config,
-  });
-  assert.deepEqual(outputs, { signalled: false });
+test('find_cheapest_window rejects an invalid duration', async () => {
+  seed();
+  await assert.rejects(
+    SCENE_ACTIONS.find_cheapest_window(gladys, { fields: { duration_hours: 0 }, config }),
+    /duration_hours/,
+  );
+});
+
+test('refresh_prices forces a download and counts the slots', async () => {
+  seedCache();
+  const original = globalThis.fetch;
+  const { otePayload, dayPrices, CNB_TEXT } = await import('./helpers/fixtures.js');
+  globalThis.fetch = async (url) =>
+    String(url).includes('cnb.cz')
+      ? { ok: true, text: async () => CNB_TEXT }
+      : { ok: true, json: async () => otePayload(dayPrices()) };
+  try {
+    const out = await SCENE_ACTIONS.refresh_prices(gladys, { fields: {}, config });
+    assert.equal(out.slots_today, 96);
+    assert.equal(out.slots_tomorrow, 96);
+  } finally {
+    globalThis.fetch = original;
+  }
 });

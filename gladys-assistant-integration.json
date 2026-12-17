@@ -3,177 +3,503 @@
   "type": "device",
   "name": "OTE spot (Tchéquie)",
   "description": {
-    "en": "Prix spot tchèques pour les offres indexées",
-    "fr": "Intégration OTE spot (Tchéquie) pour Gladys Assistant.",
-    "de": "OTE spot (Tchéquie)-Integration für Gladys Assistant.",
-    "es": "Integración de OTE spot (Tchéquie) para Gladys Assistant."
+    "en": "Czech day-ahead spot electricity prices from OTE",
+    "fr": "Prix spot de l'électricité tchèque (OTE, J+1)",
+    "de": "Tschechische Day-Ahead-Strompreise von OTE",
+    "es": "Precios spot de la electricidad checa (OTE)"
   },
   "version": "1.0.0",
   "docker_image": "ghcr.io/gboulvin/gladys-ote-spot-tchequie:1.0.0",
-  "gladys_version": ">=5.1.0",
+  "gladys_version": ">=5.3.0",
   "cover_image": "https://raw.githubusercontent.com/gboulvin/gladys-ote-spot-tchequie/main/cover.png",
   "categories": ["energy"],
-  "transports": ["local", "cloud"],
+  "transports": ["cloud"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Getting started",
+        "fr": "Pour commencer",
+        "de": "Erste Schritte",
+        "es": "Primeros pasos"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "Prices come from the public OTE day-ahead market (EUR/MWh, one price per quarter hour). No account, no API key. Crown prices use the daily CNB exchange rate.",
+        "fr": "Les prix viennent du marché J+1 public d'OTE (EUR/MWh, un prix par quart d'heure). Pas de compte ni de clé d'API. Les prix en couronnes utilisent le taux de change quotidien de la CNB.",
+        "de": "Die Preise stammen vom öffentlichen Day-Ahead-Markt von OTE (EUR/MWh, ein Preis pro Viertelstunde). Kein Konto, kein API-Schlüssel. Kronenpreise nutzen den Tageskurs der CNB.",
+        "es": "Los precios proceden del mercado diario público de OTE (EUR/MWh, un precio por cuarto de hora). Sin cuenta ni clave de API. Los precios en coronas usan el tipo de cambio diario del CNB."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://www.ote-cr.cz/en/short-term-markets/electricity/day-ahead-market",
+          "label": {
+            "en": "OTE day-ahead market",
+            "fr": "Marché J+1 OTE",
+            "de": "OTE Day-Ahead-Markt",
+            "es": "Mercado diario OTE"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
-      },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
-    },
-    {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
-      },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
+      "key": "currency",
       "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "label": {
+        "en": "Price currency",
+        "fr": "Devise des prix",
+        "de": "Preiswährung",
+        "es": "Moneda de los precios"
+      },
+      "description": {
+        "en": "Currency of the price per kWh.",
+        "fr": "Devise du prix par kWh.",
+        "de": "Währung des Preises pro kWh.",
+        "es": "Moneda del precio por kWh."
+      },
       "required": false,
-      "default": "celsius",
+      "default": "CZK",
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
+        {
+          "value": "CZK",
+          "label": {
+            "en": "Czech crown (CZK)",
+            "fr": "Couronne tchèque (CZK)",
+            "de": "Tschechische Krone (CZK)",
+            "es": "Corona checa (CZK)"
+          }
+        },
+        {
+          "value": "EUR",
+          "label": {
+            "en": "Euro (EUR)",
+            "fr": "Euro (EUR)",
+            "de": "Euro (EUR)",
+            "es": "Euro (EUR)"
+          }
+        }
       ]
     },
     {
-      "key": "poll_frequency",
+      "key": "cheap_hours",
       "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "label": {
+        "en": "Cheap hours per day",
+        "fr": "Heures creuses par jour",
+        "de": "Günstige Stunden pro Tag",
+        "es": "Horas baratas al día"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "How many of the cheapest hours of the day count as a cheap period (0 disables the trigger).",
+        "fr": "Combien d'heures les moins chères de la journée forment une période bon marché (0 désactive le déclencheur).",
+        "de": "Wie viele der günstigsten Stunden des Tages als günstiger Zeitraum gelten (0 deaktiviert den Auslöser).",
+        "es": "Cuántas de las horas más baratas del día cuentan como periodo barato (0 desactiva el disparador)."
+      },
+      "placeholder": {
+        "en": "e.g. 4",
+        "fr": "ex. 4",
+        "de": "z. B. 4",
+        "es": "p. ej. 4"
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": 4,
+      "min": 0,
+      "max": 24
+    },
+    {
+      "key": "fallback_rate",
+      "type": "number",
+      "label": {
+        "en": "Fallback EUR/CZK rate",
+        "fr": "Taux EUR/CZK de secours",
+        "de": "Ersatz-Kurs EUR/CZK",
+        "es": "Tipo EUR/CZK de reserva"
+      },
+      "description": {
+        "en": "CZK per EUR, used only while the CNB rate cannot be downloaded.",
+        "fr": "CZK par EUR, utilisé seulement tant que le taux de la CNB est inaccessible.",
+        "de": "CZK pro EUR, nur verwendet, solange der CNB-Kurs nicht abrufbar ist.",
+        "es": "CZK por EUR, solo se usa mientras no se pueda descargar el tipo del CNB."
+      },
+      "required": false,
+      "default": 25,
+      "min": 1,
+      "max": 1000
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
+      "key": "test_ote",
+      "label": {
+        "en": "Test the OTE connection",
+        "fr": "Tester la connexion à OTE",
+        "de": "OTE-Verbindung testen",
+        "es": "Probar la conexión con OTE"
+      },
       "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "tomorrow_prices_published",
+      "label": {
+        "en": "Tomorrow's prices published",
+        "fr": "Prix de demain publiés",
+        "de": "Preise für morgen veröffentlicht",
+        "es": "Precios de mañana publicados"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "OTE has just published the prices of the next day (around 13:00).",
+        "fr": "OTE vient de publier les prix du lendemain (vers 13 h).",
+        "de": "OTE hat soeben die Preise für den nächsten Tag veröffentlicht (gegen 13 Uhr).",
+        "es": "OTE acaba de publicar los precios del día siguiente (hacia las 13:00)."
+      },
+      "variables": [
+        {
+          "key": "date",
+          "type": "string",
+          "label": {
+            "en": "Day (YYYY-MM-DD)",
+            "fr": "Jour (AAAA-MM-JJ)",
+            "de": "Tag (JJJJ-MM-TT)",
+            "es": "Día (AAAA-MM-DD)"
+          }
+        },
+        {
+          "key": "min_price",
+          "type": "number",
+          "label": {
+            "en": "Lowest price per kWh",
+            "fr": "Prix minimum par kWh",
+            "de": "Niedrigster Preis pro kWh",
+            "es": "Precio mínimo por kWh"
+          }
+        },
+        {
+          "key": "max_price",
+          "type": "number",
+          "label": {
+            "en": "Highest price per kWh",
+            "fr": "Prix maximum par kWh",
+            "de": "Höchster Preis pro kWh",
+            "es": "Precio máximo por kWh"
+          }
+        },
+        {
+          "key": "average_price",
+          "type": "number",
+          "label": {
+            "en": "Average price per kWh",
+            "fr": "Prix moyen par kWh",
+            "de": "Durchschnittspreis pro kWh",
+            "es": "Precio medio por kWh"
+          }
+        },
+        {
+          "key": "currency",
+          "type": "string",
+          "label": {
+            "en": "Currency",
+            "fr": "Devise",
+            "de": "Währung",
+            "es": "Moneda"
+          }
+        },
+        {
+          "key": "cheapest_hour_start",
+          "type": "string",
+          "label": {
+            "en": "Cheapest hour starts at",
+            "fr": "L'heure la moins chère commence à",
+            "de": "Günstigste Stunde beginnt um",
+            "es": "La hora más barata empieza a las"
+          }
+        }
+      ]
+    },
+    {
+      "key": "cheap_period_started",
+      "label": {
+        "en": "Cheap period started",
+        "fr": "Période bon marché commencée",
+        "de": "Günstiger Zeitraum beginnt",
+        "es": "Periodo barato iniciado"
+      },
+      "description": {
+        "en": "The current quarter hour is among the cheapest hours of the day.",
+        "fr": "Le quart d'heure en cours fait partie des heures les moins chères du jour.",
+        "de": "Die aktuelle Viertelstunde gehört zu den günstigsten Stunden des Tages.",
+        "es": "El cuarto de hora actual es una de las horas más baratas del día."
       },
       "fields": [
         {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
+          "key": "day_part",
           "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "label": {
+            "en": "Part of the day",
+            "fr": "Moment de la journée",
+            "de": "Tageszeit",
+            "es": "Momento del día"
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "night",
+              "label": {
+                "en": "Night (0-6 h)",
+                "fr": "Nuit (0-6 h)",
+                "de": "Nacht (0-6 Uhr)",
+                "es": "Noche (0-6 h)"
+              }
+            },
+            {
+              "value": "morning",
+              "label": {
+                "en": "Morning (6-12 h)",
+                "fr": "Matin (6-12 h)",
+                "de": "Vormittag (6-12 Uhr)",
+                "es": "Mañana (6-12 h)"
+              }
+            },
+            {
+              "value": "afternoon",
+              "label": {
+                "en": "Afternoon (12-18 h)",
+                "fr": "Après-midi (12-18 h)",
+                "de": "Nachmittag (12-18 Uhr)",
+                "es": "Tarde (12-18 h)"
+              }
+            },
+            {
+              "value": "evening",
+              "label": {
+                "en": "Evening (18-24 h)",
+                "fr": "Soirée (18-24 h)",
+                "de": "Abend (18-24 Uhr)",
+                "es": "Noche (18-24 h)"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "price",
+          "type": "number",
+          "label": {
+            "en": "Price per kWh",
+            "fr": "Prix par kWh",
+            "de": "Preis pro kWh",
+            "es": "Precio por kWh"
+          }
+        },
+        {
+          "key": "price_eur_mwh",
+          "type": "number",
+          "label": {
+            "en": "Price (EUR/MWh)",
+            "fr": "Prix (EUR/MWh)",
+            "de": "Preis (EUR/MWh)",
+            "es": "Precio (EUR/MWh)"
+          }
+        },
+        {
+          "key": "currency",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Currency",
+            "fr": "Devise",
+            "de": "Währung",
+            "es": "Moneda"
+          }
+        },
+        {
+          "key": "until",
+          "type": "string",
+          "label": {
+            "en": "Cheap until",
+            "fr": "Bon marché jusqu'à",
+            "de": "Günstig bis",
+            "es": "Barato hasta las"
+          }
+        },
+        {
+          "key": "day_part",
+          "type": "string",
+          "label": {
+            "en": "Part of the day",
+            "fr": "Moment de la journée",
+            "de": "Tageszeit",
+            "es": "Momento del día"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "refresh_prices",
+      "label": {
+        "en": "Refresh the prices",
+        "fr": "Rafraîchir les prix",
+        "de": "Preise aktualisieren",
+        "es": "Actualizar los precios"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Download the OTE prices and the exchange rate again now.",
+        "fr": "Télécharge à nouveau les prix OTE et le taux de change maintenant.",
+        "de": "Lädt die OTE-Preise und den Wechselkurs jetzt erneut herunter.",
+        "es": "Vuelve a descargar ahora los precios de OTE y el tipo de cambio."
+      },
+      "timeout_seconds": 30,
+      "outputs": [
+        {
+          "key": "slots_today",
+          "type": "number",
+          "label": {
+            "en": "Quarter hours today",
+            "fr": "Quarts d'heure aujourd'hui",
+            "de": "Viertelstunden heute",
+            "es": "Cuartos de hora hoy"
+          }
+        },
+        {
+          "key": "slots_tomorrow",
+          "type": "number",
+          "label": {
+            "en": "Quarter hours tomorrow",
+            "fr": "Quarts d'heure demain",
+            "de": "Viertelstunden morgen",
+            "es": "Cuartos de hora mañana"
+          }
+        }
+      ]
+    },
+    {
+      "key": "find_cheapest_window",
+      "label": {
+        "en": "Find the cheapest window",
+        "fr": "Trouver la période la moins chère",
+        "de": "Günstigstes Zeitfenster finden",
+        "es": "Buscar el periodo más barato"
+      },
+      "description": {
+        "en": "Find the cheapest run of hours still ahead, to start an appliance.",
+        "fr": "Trouve la suite d'heures la moins chère à venir, pour lancer un appareil.",
+        "de": "Findet die günstigste Stundenfolge, um ein Gerät zu starten.",
+        "es": "Encuentra la serie de horas más barata por delante para arrancar un aparato."
+      },
+      "timeout_seconds": 30,
       "fields": [
         {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
+          "key": "duration_hours",
+          "type": "number",
+          "label": {
+            "en": "Duration (hours)",
+            "fr": "Durée (heures)",
+            "de": "Dauer (Stunden)",
+            "es": "Duración (horas)"
+          },
+          "required": true,
+          "default": 2,
+          "min": 0.25,
+          "max": 24
+        },
+        {
+          "key": "within_hours",
+          "type": "number",
+          "label": {
+            "en": "Search within (hours)",
+            "fr": "Chercher dans les (heures)",
+            "de": "Suchen innerhalb von (Stunden)",
+            "es": "Buscar en las próximas (horas)"
+          },
+          "required": false,
+          "default": 24,
+          "min": 1,
+          "max": 48
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
+          "key": "found",
           "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "label": {
+            "en": "Window found",
+            "fr": "Période trouvée",
+            "de": "Zeitfenster gefunden",
+            "es": "Periodo encontrado"
+          }
+        },
+        {
+          "key": "date",
+          "type": "string",
+          "label": {
+            "en": "Start day (YYYY-MM-DD)",
+            "fr": "Jour de début (AAAA-MM-JJ)",
+            "de": "Starttag (JJJJ-MM-TT)",
+            "es": "Día de inicio (AAAA-MM-DD)"
+          }
+        },
+        {
+          "key": "start",
+          "type": "string",
+          "label": {
+            "en": "Start time (HH:MM)",
+            "fr": "Heure de début (HH:MM)",
+            "de": "Startzeit (HH:MM)",
+            "es": "Hora de inicio (HH:MM)"
+          }
+        },
+        {
+          "key": "end",
+          "type": "string",
+          "label": {
+            "en": "End time (HH:MM)",
+            "fr": "Heure de fin (HH:MM)",
+            "de": "Endzeit (HH:MM)",
+            "es": "Hora de fin (HH:MM)"
+          }
+        },
+        {
+          "key": "average_price",
+          "type": "number",
+          "label": {
+            "en": "Average price per kWh",
+            "fr": "Prix moyen par kWh",
+            "de": "Durchschnittspreis pro kWh",
+            "es": "Precio medio por kWh"
+          }
+        },
+        {
+          "key": "currency",
+          "type": "string",
+          "label": {
+            "en": "Currency",
+            "fr": "Devise",
+            "de": "Währung",
+            "es": "Moneda"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "spot_prices",
+      "label": {
+        "en": "Spot prices",
+        "fr": "Prix spot",
+        "de": "Spotpreise",
+        "es": "Precios spot"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Current price, day minimum, maximum and average, cheapest hour and price curve.",
+        "fr": "Prix actuel, minimum, maximum et moyenne du jour, heure la moins chère, courbe.",
+        "de": "Aktueller Preis, Tagesminimum, -maximum, Durchschnitt, günstigste Stunde, Kurve.",
+        "es": "Precio actual, mínimo, máximo y media del día, hora más barata y curva."
+      },
+      "icon": "zap"
     }
-  ]
+  ],
+  "countries": ["CZ"]
 }

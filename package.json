@@ -1,6 +1,6 @@
 {
   "name": "gladys-ote-spot-tchequie",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "Gladys Assistant external integration: Czech day-ahead spot electricity prices from OTE.",
   "type": "module",
